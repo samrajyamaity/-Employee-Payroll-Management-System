@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Employee Payroll System</title>
+
+<style>
+* {box-sizing:border-box}
+body {
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:#f1f5f9;
+    color:#1e293b;
+}
+header {
+    background:#172554;
+    color:white;
+    padding:22px 35px;
+}
+.container {padding:30px}
+.stats {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:20px;
+}
+.card,.section {
+    background:white;
+    padding:22px;
+    border-radius:10px;
+    margin-bottom:20px;
+    box-shadow:0 2px 8px #ddd;
+}
+.card p {
+    font-size:25px;
+    font-weight:bold;
+    color:#2563eb;
+}
+input {
+    padding:12px;
+    margin:7px 3px;
+    border:1px solid #cbd5e1;
+    border-radius:5px;
+}
+button {
+    padding:11px 16px;
+    background:#2563eb;
+    color:white;
+    border:0;
+    border-radius:5px;
+    cursor:pointer;
+}
+.delete {background:#dc2626}
+table {
+    width:100%;
+    border-collapse:collapse;
+    margin-top:20px;
+}
+th,td {
+    padding:13px;
+    border-bottom:1px solid #ddd;
+    text-align:left;
+}
+th {background:#eff6ff}
+#message {color:green}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Employee Payroll Management System</h2>
+<p>Employee & Salary Management Dashboard</p>
+</header>
+
+<div class="container">
+
+<div class="stats">
+
+<div class="card">
+<h3>Total Employees</h3>
+<p id="total">0</p>
+</div>
+
+<div class="card">
+<h3>Monthly Payroll</h3>
+<p id="payroll">₹0</p>
+</div>
+
+<div class="card">
+<h3>Average Salary</h3>
+<p id="average">₹0</p>
+</div>
+
+</div>
+
+<div class="section">
+
+<h2>Add New Employee</h2>
+
+<form id="employeeForm">
+
+<input id="name" placeholder="Employee Name" required>
+<input id="department" placeholder="Department" required>
+<input id="designation" placeholder="Designation" required>
+<input id="salary" type="number" min="0.01"
+placeholder="Basic Salary" required>
+
+<button type="submit">Add Employee</button>
+
+</form>
+
+<p id="message"></p>
+
+</div>
+
+<div class="section">
+
+<h2>Employee Records</h2>
+
+<button onclick="loadEmployees()">Refresh</button>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Name</th>
+<th>Department</th>
+<th>Basic Salary</th>
+<th>Net Salary</th>
+<th>Actions</th>
+</tr>
+</thead>
+
+<tbody id="employeeList"></tbody>
+</table>
+
+</div>
+</div>
+
+<script>
+
+async function loadEmployees() {
+
+try {
+const response = await fetch('/api/employees');
+if (!response.ok) throw new Error();
+
+const employees = await response.json();
+const table = document.getElementById('employeeList');
+
+table.innerHTML = '';
+
+let payroll = 0;
+
+employees.forEach(e => {
+
+payroll += e.netSalary;
+
+table.innerHTML += `
+<tr>
+<td>${e.id}</td>
+<td>${e.name}</td>
+<td>${e.department}</td>
+<td>₹${e.basicSalary.toFixed(2)}</td>
+<td>₹${e.netSalary.toFixed(2)}</td>
+<td>
+<button onclick="showPayslip(${e.id})">Payslip</button>
+<button class="delete"
+onclick="deleteEmployee(${e.id})">Delete</button>
+</td>
+</tr>`;
+});
+
+document.getElementById('total').innerText = employees.length;
+
+document.getElementById('payroll').innerText =
+'₹' + payroll.toFixed(2);
+
+document.getElementById('average').innerText =
+'₹' + (employees.length ? payroll/employees.length : 0).toFixed(2);
+
+} catch(error) {
+document.getElementById('message').innerText =
+'Unable to load employees.';
+}
+}
+
+document.getElementById('employeeForm').onsubmit =
+async function(e) {
+
+e.preventDefault();
+
+const employee = {
+name: document.getElementById('name').value,
+department: document.getElementById('department').value,
+designation: document.getElementById('designation').value,
+basicSalary: Number(document.getElementById('salary').value)
+};
+
+const response = await fetch('/api/employees', {
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify(employee)
+});
+
+if(response.ok) {
+document.getElementById('message').innerText =
+'Employee added successfully!';
+
+this.reset();
+loadEmployees();
+} else {
+document.getElementById('message').innerText =
+'Error adding employee.';
+}
+};
+
+async function deleteEmployee(id) {
+
+if(!confirm('Delete this employee?')) return;
+
+const response = await fetch('/api/employees/'+id,{
+method:'DELETE'
+});
+
+if(response.ok) loadEmployees();
+}
+
+async function showPayslip(id) {
+
+const response = await fetch('/api/employees/'+id+'/payslip');
+
+const data = await response.json();
+
+alert(JSON.stringify(data,null,2));
+}
+
+loadEmployees();
+
+</script>
+
+</body>
+</html>
